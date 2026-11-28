@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace YMH219_KeyEventLogger
@@ -8,6 +9,13 @@ namespace YMH219_KeyEventLogger
     /// </summary>
     public static class KeyNameHelper
     {
+        // Windows API: Sanal tuş kodunu, o anki klavye düzenine (ör. Türkçe Q) göre karaktere çevirir.
+        // Bu sayede "Oem7" gibi isimler yerine "Ş", "İ", "Ç" gibi gerçek harfler gösterilir.
+        [DllImport("user32.dll")]
+        private static extern uint MapVirtualKey(uint uCode, uint uMapType);
+
+        private const uint MAPVK_VK_TO_CHAR = 2;
+
         public static bool IsModifierKey(Keys key)
         {
             return key == Keys.ShiftKey || key == Keys.LShiftKey || key == Keys.RShiftKey
@@ -47,11 +55,17 @@ namespace YMH219_KeyEventLogger
                 case Keys.Next: return "Page Down";
                 case Keys.LWin: return "Windows (sol)";
                 case Keys.RWin: return "Windows (sağ)";
-                case Keys.Oemcomma: return ",";
-                case Keys.OemPeriod: return ".";
-                case Keys.OemMinus: return "-";
-                case Keys.Oemplus: return "+";
-                default: return key.ToString();
+                default:
+                    // Oem ile başlayan tuşlar (ş, ğ, ü, ö, ç, i, noktalama) klavye düzenine bağlıdır.
+                    if (key.ToString().StartsWith("Oem"))
+                    {
+                        uint ch = MapVirtualKey((uint)key, MAPVK_VK_TO_CHAR) & 0x7FFFFFFF;
+                        if (ch != 0)
+                        {
+                            return char.ToUpper((char)ch).ToString();
+                        }
+                    }
+                    return key.ToString();
             }
         }
     }
